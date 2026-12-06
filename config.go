@@ -9,7 +9,7 @@ import (
 
 type Config struct {
 	// Address to serve
-	Address    string                       `mapstructure:"address"`
+	Address    tcplisten.Addresses          `mapstructure:"address"`
 	UnixSocket *tcplisten.UnixSocketOptions `mapstructure:"unix_socket"`
 	// CalculateEtag can be true/false and used to calculate etag for the static
 	CalculateEtag bool `mapstructure:"calculate_etag"`
@@ -37,11 +37,15 @@ type Cfg struct {
 
 func (c *Config) Valid() error {
 	const op = errors.Op("static_validation")
-	if c.Address == "" {
+	if c.Address.IsEmpty() {
 		return errors.E(op, errors.Str("empty address"))
 	}
 
-	if err := c.UnixSocket.Validate(c.Address); err != nil {
+	if err := tcplisten.ValidateAddresses(c.Address.Slice()); err != nil {
+		return errors.E(op, err)
+	}
+
+	if err := c.UnixSocket.ValidateAddresses(c.Address.Slice()); err != nil {
 		return errors.E(op, fmt.Errorf("fileserver.unix_socket: %w", err))
 	}
 
