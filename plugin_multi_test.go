@@ -4,6 +4,7 @@ package fileserver
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -14,7 +15,7 @@ import (
 	"time"
 )
 
-func TestMultiAddressServeAndImmediateStop(t *testing.T) {
+func TestMultiAddressServe(t *testing.T) {
 	t.Chdir(t.TempDir())
 	const content = "multi fileserver ok\n"
 	if err := os.WriteFile("hello.txt", []byte(content), 0o600); err != nil {
@@ -43,12 +44,29 @@ func TestMultiAddressServeAndImmediateStop(t *testing.T) {
 		addrYAML += fmt.Sprintf("    - %q\n", a)
 	}
 
-	errCh := serveFileserver(t, fmt.Sprintf(`version: "3"
+	p := &Plugin{}
+	cfg := fileConfig(t, fmt.Sprintf(`version: "3"
 fileserver:
   address:
 %s  unix_socket: {mode: "0660"}
   serve: [{prefix: /, root: .}]
 `, addrYAML))
+	if err = p.Init(cfg, testLogger{}); err != nil {
+		t.Fatal(err)
+	}
+
+	stopped := false
+	t.Cleanup(func() {
+		if !stopped {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			if stopErr := p.Stop(ctx); stopErr != nil {
+				t.Error(stopErr)
+			}
+		}
+	})
+
+	errCh := p.Serve()
 
 	checkHTTP := func(client *http.Client, url string) {
 		t.Helper()
@@ -83,32 +101,23 @@ fileserver:
 	t.Cleanup(transport.CloseIdleConnections)
 	checkHTTP(&http.Client{Transport: transport, Timeout: 2 * time.Second}, "http://localhost/hello.txt")
 
-	select {
-	case serveErr := <-errCh:
-		t.Fatalf("unexpected Serve error: %v", serveErr)
-	default:
-	}
-}
-
-func TestMultiAddressImmediateStop(t *testing.T) {
-	t.Chdir(t.TempDir())
-	p := &Plugin{}
-	err := p.Init(fileConfig(t, fmt.Sprintf(`version: "3"
-fileserver:
-  address:
-    - %q
-    - %q
-  serve: [{prefix: /, root: .}]
-`, freeTCPAddr(t, "tcp4", "127.0.0.1:0"), freeTCPAddr(t, "tcp4", "127.0.0.1:0"))), testLogger{})
+	info, err := os.Stat(sockPath)
 	if err != nil {
 		t.Fatal(err)
 	}
+	if perm := info.Mode().Perm(); perm != 0o660 {
+		t.Fatalf("expected unix socket mode 0660, got %o", perm)
+	}
 
-	errCh := p.Serve()
-	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	stopped = true
+	stopCtx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
-	if err = p.Stop(ctx); err != nil {
+	if err = p.Stop(stopCtx); err != nil {
 		t.Fatalf("Stop() = %v", err)
+	}
+
+	if _, err = os.Stat(sockPath); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("expected unix socket removal, got err=%v", err)
 	}
 
 	select {

@@ -103,37 +103,39 @@ func (p *Plugin) Serve() chan error {
 	app := p.app
 	p.Unlock()
 
-	go func() {
-		p.log.Info("file server started", "address", p.config.Address)
-
-		var (
-			wg       sync.WaitGroup
-			errMu    sync.Mutex
-			firstErr error
-		)
-		for _, ln := range listeners {
-			wg.Go(func() {
-				if errL := app.Listener(ln, fiber.ListenConfig{DisableStartupMessage: true}); errL != nil && !p.isStopped() && !stderr.Is(errL, net.ErrClosed) {
-					errMu.Lock()
-					if firstErr == nil {
-						firstErr = errL
-					}
-					errMu.Unlock()
-					_ = app.Shutdown()
-					for _, l := range listeners {
-						_ = l.Close()
-					}
-				}
-			})
-		}
-		wg.Wait()
-
-		if firstErr != nil {
-			errCh <- firstErr
-		}
-	}()
+	go p.serveListeners(app, listeners, errCh)
 
 	return errCh
+}
+
+func (p *Plugin) serveListeners(app *fiber.App, listeners []net.Listener, errCh chan<- error) {
+	p.log.Info("file server started", "address", p.config.Address)
+
+	var (
+		wg       sync.WaitGroup
+		errMu    sync.Mutex
+		firstErr error
+	)
+	for _, ln := range listeners {
+		wg.Go(func() {
+			if errL := app.Listener(ln, fiber.ListenConfig{DisableStartupMessage: true}); errL != nil && !p.isStopped() && !stderr.Is(errL, net.ErrClosed) {
+				errMu.Lock()
+				if firstErr == nil {
+					firstErr = errL
+				}
+				errMu.Unlock()
+				_ = app.Shutdown()
+				for _, l := range listeners {
+					_ = l.Close()
+				}
+			}
+		})
+	}
+	wg.Wait()
+
+	if firstErr != nil {
+		errCh <- firstErr
+	}
 }
 
 func (p *Plugin) Stop(ctx context.Context) error {
