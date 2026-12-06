@@ -1,11 +1,11 @@
 # Changelog
 
-## [6.2.0](https://github.com/roadrunner-server/fileserver/compare/v6.1.0...v6.2.0) (2026-12-06)
+## 6.2.0 (2026-12-06)
 
+### 🎯 Core
 
-### Features
-
-* support multiple listen addresses in fileserver ([#111](https://github.com/roadrunner-server/fileserver/issues/111)) ([71166e8](https://github.com/roadrunner-server/fileserver/commit/71166e866232186c49102b967c564deaf3842d75))
+- ✨ **Multi-address binding**: Accept either a single listen address string or a list of addresses in `fileserver.address`, serve all listeners concurrently, and close sibling listeners on startup or accept errors. See [PR #111](https://github.com/roadrunner-server/fileserver/pull/111) and [roadrunner#2448](https://github.com/roadrunner-server/roadrunner/issues/2448).
+- 📦 **Dependencies**: Update `github.com/roadrunner-server/tcplisten` to `v1.7.0`.
 
 ## [6.1.0](https://github.com/roadrunner-server/fileserver/compare/v6.0.0...v6.1.0) (2026-10-27)
 
