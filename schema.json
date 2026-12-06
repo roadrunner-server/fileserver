@@ -11,11 +11,28 @@
   ],
   "properties": {
     "address": {
-      "description": "The address to listen on.",
-      "type": "string",
-      "minLength": 1,
+      "description": "One or more addresses to listen on. Supports TCP and filesystem UNIX sockets.",
+      "oneOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      ],
       "examples": [
-        "127.0.0.1:10101"
+        "127.0.0.1:10101",
+        [
+          "127.0.0.1:10101",
+          "[::1]:10101"
+        ]
       ]
     },
     "unix_socket": {

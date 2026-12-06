@@ -2,7 +2,9 @@ package fileserver
 
 import (
 	"context"
+	stderr "errors"
 	"log/slog"
+	"net"
 	"sync"
 	"time"
 
@@ -30,8 +32,10 @@ type Plugin struct {
 	sync.Mutex
 	config *Config
 
-	log *slog.Logger
-	app *fiber.App
+	log       *slog.Logger
+	app       *fiber.App
+	listeners []net.Listener
+	stopped   bool
 }
 
 func (p *Plugin) Init(cfg Configurer, log Logger) error {
@@ -59,6 +63,10 @@ func (p *Plugin) Serve() chan error {
 	errCh := make(chan error, 1)
 
 	p.Lock()
+	if p.stopped {
+		p.Unlock()
+		return errCh
+	}
 	p.app = fiber.New(fiber.Config{
 		ReadBufferSize:    1 * 1024 * 1024,
 		WriteBufferSize:   1 * 1024 * 1024,
@@ -85,31 +93,73 @@ func (p *Plugin) Serve() chan error {
 		}))
 	}
 
-	ln, err := tcplisten.CreateListenerWithOptions(p.config.Address, p.config.UnixSocket)
+	listeners, err := tcplisten.CreateListenersWithOptions(p.config.Address.Slice(), p.config.UnixSocket)
 	if err != nil {
 		p.Unlock()
 		errCh <- err
 		return errCh
 	}
+	p.listeners = listeners
+	app := p.app
+	p.Unlock()
 
-	go func() {
-		p.Unlock()
-		p.log.Info("file server started", "address", p.config.Address)
-		if err := p.app.Listener(ln, fiber.ListenConfig{DisableStartupMessage: true}); err != nil {
-			errCh <- err
-		}
-	}()
+	go p.serveListeners(app, listeners, errCh)
 
 	return errCh
 }
 
-func (p *Plugin) Stop(ctx context.Context) error {
-	doneCh := make(chan error, 1)
+func (p *Plugin) serveListeners(app *fiber.App, listeners []net.Listener, errCh chan<- error) {
+	p.log.Info("file server started", "address", p.config.Address)
 
+	var (
+		wg       sync.WaitGroup
+		errMu    sync.Mutex
+		firstErr error
+	)
+	for _, ln := range listeners {
+		wg.Go(func() {
+			if errL := app.Listener(ln, fiber.ListenConfig{DisableStartupMessage: true}); errL != nil && !p.isStopped() && !stderr.Is(errL, net.ErrClosed) {
+				errMu.Lock()
+				if firstErr == nil {
+					firstErr = errL
+				}
+				errMu.Unlock()
+				_ = app.Shutdown()
+				for _, l := range listeners {
+					_ = l.Close()
+				}
+			}
+		})
+	}
+	wg.Wait()
+
+	if firstErr != nil {
+		errCh <- firstErr
+	}
+}
+
+func (p *Plugin) Stop(ctx context.Context) error {
+	p.Lock()
+	p.stopped = true
+	app := p.app
+	listeners := p.listeners
+	p.listeners = nil
+	p.Unlock()
+
+	doneCh := make(chan error, 1)
 	go func() {
-		p.Lock()
-		defer p.Unlock()
-		doneCh <- p.app.ShutdownWithContext(ctx)
+		var errs []error
+		if app != nil {
+			if err := app.ShutdownWithContext(ctx); err != nil {
+				errs = append(errs, err)
+			}
+		}
+		for _, ln := range listeners {
+			if err := ln.Close(); err != nil && !stderr.Is(err, net.ErrClosed) {
+				errs = append(errs, err)
+			}
+		}
+		doneCh <- stderr.Join(errs...)
 	}()
 
 	select {
@@ -118,6 +168,13 @@ func (p *Plugin) Stop(ctx context.Context) error {
 	case err := <-doneCh:
 		return err
 	}
+}
+
+func (p *Plugin) isStopped() bool {
+	p.Lock()
+	stopped := p.stopped
+	p.Unlock()
+	return stopped
 }
 
 func (p *Plugin) Name() string {
