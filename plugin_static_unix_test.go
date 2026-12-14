@@ -46,7 +46,7 @@ func TestStaticFiles(t *testing.T) {
 		{
 			name: "prefix and cache control", method: http.MethodGet, path: "/assets/file.txt",
 			wantStatus: http.StatusOK, wantBody: content,
-			wantHeaders: map[string]string{"Cache-Control": "public, max-age=60", "Etag": ""},
+			wantHeaders: map[string]string{"Cache-Control": "max-age=60", "Etag": ""},
 		},
 		{
 			name: "trailing slash prefix", method: http.MethodGet, path: "/download/file.txt",
