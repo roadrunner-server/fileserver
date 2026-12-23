@@ -1,5 +1,11 @@
 # Changelog
 
+## 6.2.1 (2026-12-23)
+
+### 🎯 Core
+
+- 📦 **Dependencies**: Update `github.com/gofiber/fiber/v3` to `v3.8.0`, `github.com/valyala/fasthttp` to `v1.84.0`, `github.com/klauspost/compress` to `v1.21.0`, `github.com/go-viper/mapstructure/v2` to `v2.6.0`, `github.com/spf13/cast` to `v1.11.0`, `golang.org/x/net` to `v0.65.0`, `golang.org/x/crypto` to `v0.62.0`, and the Go toolchain to `go1.27.5`. Update the static `Cache-Control` test expectation for Fiber `v3.8.0`.
+
 ## 6.2.0 (2026-12-06)
 
 ### 🎯 Core
