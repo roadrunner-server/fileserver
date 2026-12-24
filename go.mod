@@ -6,7 +6,7 @@ toolchain go1.27.5
 
 require (
 	github.com/gofiber/fiber/v3 v3.8.0
-	github.com/roadrunner-server/config/v6 v6.0.1
+	github.com/roadrunner-server/config/v6 v6.0.2
 	github.com/roadrunner-server/errors v1.6.0
 	github.com/roadrunner-server/tcplisten v1.7.0
 )
