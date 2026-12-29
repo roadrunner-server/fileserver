@@ -1,11 +1,10 @@
 # Changelog
 
-## [6.2.2](https://github.com/roadrunner-server/fileserver/compare/v6.2.1...v6.2.2) (2026-12-29)
+## 6.2.2 (2026-12-29)
 
+### 🎯 Core
 
-### Miscellaneous Chores
-
-* **release:** prepare v6.2.2 release ([889a1f2](https://github.com/roadrunner-server/fileserver/commit/889a1f2626d81e006351da2cdb9fcf99a880f56e))
+- 📦 **Dependencies**: Update `github.com/roadrunner-server/config/v6` to `v6.0.2`, `github.com/valyala/fasthttp` to `v1.85.0`, and `github.com/gofiber/utils/v2` to `v2.7.0`.
 
 ## 6.2.1 (2026-12-23)
 
