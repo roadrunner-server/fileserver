@@ -1,5 +1,11 @@
 # Changelog
 
+## 6.2.2 (2026-12-29)
+
+### 🎯 Core
+
+- 📦 **Dependencies**: Update `github.com/roadrunner-server/config/v6` to `v6.0.2`, `github.com/valyala/fasthttp` to `v1.85.0`, and `github.com/gofiber/utils/v2` to `v2.7.0`.
+
 ## 6.2.1 (2026-12-23)
 
 ### 🎯 Core
